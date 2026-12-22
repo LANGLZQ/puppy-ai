@@ -1,0 +1,1 @@
+# 纯标准库，无第三方依赖。推理需另装 Ollama / LM Studio / llama.cpp 之一。

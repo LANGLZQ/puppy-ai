@@ -1,0 +1,9 @@
+[project]
+name = "puppy-ai"
+version = "1.1.0"
+description = "小狗 AI：本地大模型运行器（Ollama/llama.cpp 后端、知识库、OpenAI 兼容 API）"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools]
+packages = ["aicore"]
