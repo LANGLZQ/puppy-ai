@@ -1,5 +1,35 @@
 # 更新日志
 
+## v1.3.0 - 2026-12-22（晚上轮）
+- 知识库升级（Open WebUI/AnythingLLM 式 chunk+overlap+hybrid）：段落/句界
+  优先切块（默认 1000 字、重叠 100，可调）、增量索引（文件哈希未变跳过、
+  变了只替换该文件片段，不再重复堆片段）、BM25+TF-IDF 余弦混合检索
+  （--mode hybrid/bm25/tfidf，分数与出处偏移量逐条展示）、kb-stats 统计、
+  kb-prune 清失效来源索引（需 --yes，只清索引不删源文件）；旧 kb.json 兼容加载。
+  诚实标注：TF-IDF 是词面余弦不是语义向量（无 embedding 模型时不冒充）。
+- 下载队列（LM Studio/Ollama 排队下载式）：queue-add/list/run/remove，
+  持久化、待下载去重、顺序执行、单项失败隔离继续下一项、--retry-failed
+  重置失败项、移除只删队列记录不删已下文件；只接受 https（本机 http 除外）。
+- GUI 知识库页：增量索引、混合检索输入框、统计按钮。
+- 测试 31 → 37。
+
+## v1.2.0 - 2026-12-22
+- 模型库目录（Ollama/LM Studio/Jan 式）：内置 32 条常用开源模型
+  （名称/参数量/约量化/大小/用途/许可证提示/建议内存，自写整理），
+  按关键词/用途/大小/参数量/许可证筛选搜索；GUI 新增「模型库」页签。
+- Ollama 端点对接：`pull-cmd` 生成可复制 `ollama pull xxx`；
+  `ollama-pull` 真请求 /api/pull 流式进度；`ollama-status` 列
+  /api/tags 已装 + /api/ps 运行中（显存/到期）；`status` 运行状态面板
+  （全部后端检测+已装+运行中）。端点不可达诚实报错，不假装。
+- 智能体工作流（hermes-agent/AutoGPT/CrewAI 式）：角色预设
+  规划/研究/执行/审查/写作/汇总；DAG 工作流（节点=角色任务、依赖边、
+  拓扑执行、环检测、失败隔离+下游跳过+无关分支继续）；每步对接本地
+  模型真推理或离线占位诚实标注；工作流 JSON 导入导出、运行记录 JSONL。
+  CLI：agent-roles/agent-template/agent-validate/agent-run/agent-history；
+  GUI 新增「智能体」页签。
+- 测试 15 → 31（新增目录筛选/pull 命令/假 Ollama 服务真测
+  tags/ps/pull/不可达诚实报错/DAG 拓扑与失败隔离/JSON 往返/CLI 冒烟）。
+
 ## v1.1.0 - 2026-12-22
 - 逐家抽优点加强：Ollama 模型库/API、LM Studio 图形化浏览、llama.cpp
   精细参数、GPT4All 文档问答、vLLM 高吞吐、Jan 隐私、LocalAI 全家桶网关。
@@ -20,3 +50,4 @@
 - OpenAI 兼容 API 服务（流式+非流式）。
 - 无后端时明确标注演示模式，不假装 AI。
 - GUI 四页签（聊天/模型/知识库/设置）+ CLI 全套，深浅色。
+

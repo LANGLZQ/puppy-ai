@@ -33,6 +33,20 @@ python puppy_ai.py presets --save 精确 --temperature 0.2  # 参数预设
 python puppy_ai.py compare "你好" --models qwen2.5:7b,llama3.1:8b  # 多模型对比
 python puppy_ai.py chat "你好" --export 对话.md   # 对话导出 md/txt/json
 python puppy_ai.py privacy           # 隐私自检
+python puppy_ai.py catalog --use 编程 --max-size 5  # 模型库目录筛选
+python puppy_ai.py pull-cmd qwen2.5:7b    # 生成可复制的 ollama pull 命令
+python puppy_ai.py ollama-pull qwen2.5:7b # 通过本地 Ollama 真拉取（流式进度）
+python puppy_ai.py ollama-status          # 已装(/api/tags)+运行中(/api/ps)
+python puppy_ai.py status                 # 运行状态面板：后端+已装+运行中
+python puppy_ai.py agent-run --goal "写一份周报"  # 智能体 DAG：规划→执行→审查→汇总
+python puppy_ai.py agent-template "目标" --out wf.json  # 导出工作流 JSON 再改
+python puppy_ai.py agent-history          # 智能体运行记录
+python puppy_ai.py kb-index ~/文档 --chunk 1000 --overlap 100  # 增量索引（未变跳过）
+python puppy_ai.py kb-search "ZIP 修复" --mode hybrid  # BM25+TF-IDF 混合检索
+python puppy_ai.py kb-stats             # 知识库统计/失效来源
+python puppy_ai.py kb-prune --yes       # 清失效来源索引（不删源文件）
+python puppy_ai.py queue-add https://…/model.gguf  # 下载队列：入队
+python puppy_ai.py queue-run            # 顺序下载，失败隔离；--retry-failed 重试
 python puppy_ai.py gui               # 图形界面（默认）
 ```
 
@@ -52,6 +66,29 @@ python puppy_ai.py gui               # 图形界面（默认）
   repeat_penalty/seed/上下文）、多模型并发对比（计时/字数）、
   对话导出 md/txt/json、隐私自检。
 - 后端全家桶检测：Ollama/LM Studio/llama.cpp/LocalAI/Jan/GPT4All。
+- 模型库目录（v1.2）：内置 32 条常用开源模型（参数量/约量化/大小/用途/
+  许可证提示/建议内存），按用途/大小/参数量/许可证筛选；一键生成
+  `ollama pull xxx` 命令，或经本地 Ollama /api/pull 真拉取（流式进度）。
+- 运行状态面板（v1.2）：后端检测 + Ollama 已装模型（/api/tags）+
+  运行中模型（/api/ps，显存/到期）；端点不可达诚实报错。
+- 智能体工作流（v1.2）：角色预设（规划/研究/执行/审查/写作/汇总）+
+  DAG 工作流（依赖边、拓扑执行、环检测、失败隔离），每步对接本地模型
+  真推理或离线占位诚实标注；工作流 JSON 导入导出、运行记录。
+  GUI 六页签：聊天/模型/模型库/智能体/知识库/设置。
+
+- 知识库（v1.3）：段落/句界切块+重叠、增量索引（哈希跳过未变）、
+  BM25+TF-IDF 混合检索、统计与失效索引清理；下载队列（去重/顺序/
+  失败隔离/重试）。GUI 知识库页可直接混合检索与看统计。
+
+## 诚实短板（v1.3）
+
+- 模型目录大小/量化是约数（默认约 Q4），以 Ollama 模型库页面为准；
+  许可证只是提示，下载/商用前查模型页；目录不自动联网更新。
+- 智能体是编排层：无工具调用、无自主循环、无条件边/并行同层执行、
+  无可视化拖拽编辑器；产出质量取决于所连本地模型。
+- Ollama 拉取依赖本机已装并启动 Ollama；本软件不自带推理引擎/权重。
+- 知识库是 BM25+TF-IDF 词面混合检索（非 embedding 语义向量）；
+  下载队列顺序执行不支持并行/限速；GUI 未在真机（Win/Mac）验证（Xvfb 冒烟过）。
 
 ## 硬件参考
 
@@ -59,5 +96,5 @@ python puppy_ai.py gui               # 图形界面（默认）
 
 ## 路线图
 
-v1.2 向量语义检索 → v1.3 模型下载队列/速度限制 → v1.4 语音输入输出 →
+v1.4 embedding 语义检索（接 Ollama embedding 模型）/智能体工具调用/语音 →
 v2.0 工作台内嵌+安卓版。
