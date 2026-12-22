@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.3.0"
 DATA_DIR = Path.home() / ".puppy-ai"
 MODEL_EXTS = {".gguf", ".bin", ".safetensors", ".onnx", ".ggml"}
 TEXT_EXTS = {".txt", ".md", ".py", ".js", ".ts", ".json", ".csv", ".log",
@@ -350,18 +350,50 @@ class Chunk:
     source: str
     index: int
     text: str
+    start: int = 0
+    end: int = 0
+    file_hash: str = ""
+
+
+def split_text(text: str, chunk_chars: int = 1000,
+               overlap: int = 100) -> list[tuple[int, int, str]]:
+    """段落/句界优先切块 + 重叠（学 Open WebUI/AnythingLLM 的 chunk+overlap，
+    自写实现）。返回 (start, end, piece)。"""
+    chunk_chars = max(100, int(chunk_chars))
+    overlap = max(0, min(int(overlap), chunk_chars // 2))
+    out, pos, n = [], 0, len(text)
+    while pos < n:
+        end = min(n, pos + chunk_chars)
+        if end < n:
+            # 在后半窗口找段落/句界，避免把一句话切两半
+            cut = max(text.rfind("\n\n", pos + chunk_chars // 2, end),
+                      text.rfind("。", pos + chunk_chars // 2, end),
+                      text.rfind("\n", pos + chunk_chars // 2, end))
+            if cut > pos:
+                end = cut + 1
+        piece = text[pos:end].strip()
+        if piece:
+            out.append((pos, end, piece))
+        if end >= n:
+            break
+        pos = max(pos + 1, end - overlap)
+    return out
 
 
 class KnowledgeBase:
-    """本地文件索引 + BM25 检索，带引用。无向量模型时的诚实实现。"""
+    """本地文件索引 + BM25/TF-IDF 混合检索，带引用。无 embedding 模型时的
+    诚实实现：TF-IDF 余弦是词面相似，不是语义向量，不冒充。"""
 
     def __init__(self):
         self.chunks: list[Chunk] = []
         self._tf: list[Counter] = []
         self._df: Counter = Counter()
         self._avg_len = 0.0
+        self.last_index_stats = {}
 
-    def index_paths(self, paths, chunk_chars: int = 600) -> int:
+    def index_paths(self, paths, chunk_chars: int = 1000,
+                    overlap: int = 100) -> int:
+        """增量索引：文件哈希未变跳过，变了只替换该文件旧片段。"""
         files: list[Path] = []
         for p in paths:
             root = Path(p).expanduser()
@@ -370,19 +402,60 @@ class KnowledgeBase:
             elif root.is_dir():
                 files += [f for f in root.rglob("*")
                           if f.is_file() and f.suffix.lower() in TEXT_EXTS]
-        added = 0
-        for f in sorted(files):
+        added = skipped = replaced = 0
+        for f in sorted(set(files)):
             try:
-                text = f.read_text(encoding="utf-8", errors="replace")
+                raw = f.read_bytes()
             except OSError:
                 continue
-            for i in range(0, max(len(text), 1), chunk_chars):
-                piece = text[i:i + chunk_chars].strip()
-                if piece:
-                    self.chunks.append(Chunk(str(f), len(self.chunks), piece))
-                    added += 1
+            digest = hashlib.sha256(raw).hexdigest()
+            src = str(f)
+            old = [c for c in self.chunks if c.source == src]
+            if old and all(c.file_hash == digest for c in old):
+                skipped += 1
+                continue
+            if old:
+                replaced += 1
+                self.chunks = [c for c in self.chunks if c.source != src]
+            text = raw.decode("utf-8", errors="replace")
+            for start, end, piece in split_text(text, chunk_chars, overlap):
+                self.chunks.append(Chunk(src, len(self.chunks), piece,
+                                         start, end, digest))
+                added += 1
+        for i, c in enumerate(self.chunks):
+            c.index = i
         self._rebuild()
+        self.last_index_stats = {"files": len(set(files)), "added_chunks": added,
+                                 "skipped_unchanged": skipped,
+                                 "replaced_files": replaced,
+                                 "total_chunks": len(self.chunks)}
         return added
+
+    def stats(self) -> dict:
+        sources = {}
+        for c in self.chunks:
+            sources[c.source] = sources.get(c.source, 0) + 1
+        return {"chunks": len(self.chunks), "sources": len(sources),
+                "chars": sum(len(c.text) for c in self.chunks),
+                "missing_sources": [s for s in sources
+                                    if not Path(s).exists()],
+                "per_source": dict(sorted(sources.items()))}
+
+    def remove_source(self, source: str) -> int:
+        before = len(self.chunks)
+        self.chunks = [c for c in self.chunks if c.source != source]
+        for i, c in enumerate(self.chunks):
+            c.index = i
+        self._rebuild()
+        return before - len(self.chunks)
+
+    def prune_missing(self) -> list[str]:
+        """只清掉源文件已不存在的索引片段（不删任何源文件）。"""
+        gone = [s for s in {c.source for c in self.chunks}
+                if not Path(s).exists()]
+        for src in gone:
+            self.remove_source(src)
+        return sorted(gone)
 
     def _rebuild(self):
         self._tf = [Counter(tokenize(c.text)) for c in self.chunks]
@@ -393,28 +466,61 @@ class KnowledgeBase:
         lens = [sum(tf.values()) for tf in self._tf]
         self._avg_len = sum(lens) / len(lens) if lens else 0.0
 
-    def search(self, query: str, top_k: int = 5) -> list[dict]:
+    def search(self, query: str, top_k: int = 5,
+               mode: str = "hybrid") -> list[dict]:
+        """mode: bm25 | tfidf | hybrid（BM25 归一 + TF-IDF 余弦融合）。
+        学 Open WebUI hybrid search 的融合思路；无 embedding 模型，
+        tfidf 是词面余弦不是语义向量，诚实标注。"""
+        if mode not in ("bm25", "tfidf", "hybrid"):
+            raise ValueError(f"未知检索模式 {mode}（bm25/tfidf/hybrid）")
         if not self.chunks:
             return []
         q = Counter(tokenize(query))
+        if not q:
+            return []
         n = len(self.chunks)
-        scored = []
+        def idf(tok):
+            return math.log(1 + (n - self._df.get(tok, 0) + 0.5)
+                            / (self._df.get(tok, 0) + 0.5))
+        qvec = {t: (1 + math.log(c)) * idf(t) for t, c in q.items()}
+        qnorm = math.sqrt(sum(v * v for v in qvec.values())) or 1.0
+        rows = []
         for chunk, tf in zip(self.chunks, self._tf):
             dl = sum(tf.values()) or 1
-            score = 0.0
+            bm25 = 0.0
             for tok, qn in q.items():
                 if tok not in tf:
                     continue
-                idf = math.log(1 + (n - self._df[tok] + 0.5)
-                               / (self._df[tok] + 0.5))
                 f = tf[tok]
-                score += qn * idf * f * 2.2 / (
+                bm25 += qn * idf(tok) * f * 2.2 / (
                     f + 1.2 * (0.25 + 0.75 * dl / (self._avg_len or 1)))
-            if score > 0:
-                scored.append((score, chunk))
-        scored.sort(key=lambda x: -x[0])
+            dot = norm_sq = 0.0
+            for tok, f in tf.items():
+                w = (1 + math.log(f)) * idf(tok)
+                norm_sq += w * w
+                if tok in qvec:
+                    dot += w * qvec[tok]
+            cosine = dot / ((math.sqrt(norm_sq) or 1.0) * qnorm)
+            if bm25 > 0 or cosine > 0:
+                rows.append([bm25, cosine, chunk])
+        if not rows:
+            return []
+        max_bm25 = max(r[0] for r in rows) or 1.0
+        scored = []
+        for bm25, cosine, chunk in rows:
+            if mode == "bm25":
+                score = bm25
+            elif mode == "tfidf":
+                score = cosine
+            else:
+                score = 0.6 * (bm25 / max_bm25) + 0.4 * cosine
+            scored.append((score, bm25, cosine, chunk))
+        scored.sort(key=lambda x: (-x[0], x[3].source, x[3].index))
         return [{"source": c.source, "index": c.index, "text": c.text,
-                 "score": round(s, 3)} for s, c in scored[:top_k]]
+                 "score": round(s_, 4), "bm25": round(b, 3),
+                 "tfidf": round(cos, 4), "mode": mode,
+                 "start": c.start, "end": c.end}
+                for s_, b, cos, c in scored[:max(1, top_k)]]
 
     def ask_messages(self, question: str, top_k: int = 4) -> tuple[list, list]:
         hits = self.search(question, top_k)
@@ -435,8 +541,10 @@ class KnowledgeBase:
     @classmethod
     def load(cls, path) -> "KnowledgeBase":
         kb = cls()
-        kb.chunks = [Chunk(**d) for d in
-                     json.loads(Path(path).read_text(encoding="utf-8"))]
+        kb.chunks = [Chunk(**{k: d[k] for k in
+                              ("source", "index", "text", "start", "end",
+                               "file_hash") if k in d})
+                     for d in json.loads(Path(path).read_text(encoding="utf-8"))]
         kb._rebuild()
         return kb
 
@@ -612,7 +720,7 @@ def download_model(url: str, dest_dir, filename: str = "",
         raise FileExistsError(f"已存在 {target}，不覆盖（force 才覆盖）")
     part = dest / (name + ".part")
     done = part.stat().st_size if part.exists() else 0
-    headers = {"User-Agent": "puppy-ai/1.1"}
+    headers = {"User-Agent": "puppy-ai/1.3"}
     if done:
         headers["Range"] = f"bytes={done}-"
     req = urllib.request.Request(url, headers=headers)
@@ -655,6 +763,91 @@ def download_model(url: str, dest_dir, filename: str = "",
     os.replace(part, target)
     return {"path": str(target), "size": size, "sha256": got,
             "resumed": resumed}
+
+
+
+# ---- 下载队列（学 LM Studio/Ollama 的排队下载；顺序执行、失败不拖垮队列）
+class DownloadQueue:
+    """持久化下载队列：add/list/remove/run。只删队列记录，不删已下文件。
+    run 顺序执行 pending 项，单项失败标 failed 并继续下一项。"""
+
+    def __init__(self, path=None):
+        self.path = Path(path) if path else DATA_DIR / "download-queue.json"
+        self.items: list[dict] = []
+        if self.path.exists():
+            try:
+                self.items = json.loads(self.path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                self.items = []
+
+    def _save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(self.items, ensure_ascii=False,
+                                        indent=1), encoding="utf-8")
+
+    def add(self, url: str, dest_dir, filename: str = "",
+            sha256: str = "") -> dict:
+        if not str(url).startswith(("https://", "http://127.0.0.1",
+                                    "http://localhost")):
+            raise ValueError("队列只接受 https 直链（本机 http 除外）")
+        for it in self.items:
+            if (it["url"] == url and it["dest_dir"] == str(dest_dir)
+                    and it["status"] == "pending"):
+                return {**it, "deduped": True}
+        item = {"id": hashlib.sha1(
+                    f"{url}{time.time()}".encode()).hexdigest()[:8],
+                "url": url, "dest_dir": str(dest_dir), "filename": filename,
+                "sha256": sha256, "status": "pending", "attempts": 0,
+                "error": "", "result": None,
+                "added_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        self.items.append(item)
+        self._save()
+        return item
+
+    def list(self, status: str = "") -> list[dict]:
+        return [dict(i) for i in self.items
+                if not status or i["status"] == status]
+
+    def remove(self, item_id: str) -> dict:
+        """只移除队列记录，绝不删除已下载文件。"""
+        for i, it in enumerate(self.items):
+            if it["id"] == item_id:
+                gone = self.items.pop(i)
+                self._save()
+                return gone
+        raise KeyError(f"队列里没有 {item_id}")
+
+    def run(self, downloader=None, progress=None, limit: int = 0) -> list[dict]:
+        downloader = downloader or download_model
+        done = []
+        for it in self.items:
+            if it["status"] != "pending":
+                continue
+            if limit and len(done) >= limit:
+                break
+            it["attempts"] += 1
+            it["status"] = "running"
+            self._save()
+            try:
+                it["result"] = downloader(
+                    it["url"], it["dest_dir"], filename=it["filename"],
+                    sha256=it["sha256"], progress=progress)
+                it["status"], it["error"] = "done", ""
+            except Exception as e:  # 单项失败隔离，继续下一项
+                it["status"], it["error"] = "failed", str(e)
+            self._save()
+            done.append(dict(it))
+        return done
+
+    def retry_failed(self) -> int:
+        n = 0
+        for it in self.items:
+            if it["status"] == "failed":
+                it["status"] = "pending"
+                n += 1
+        if n:
+            self._save()
+        return n
 
 
 # ---- 多模型对比（LM Studio 并排对比 + vLLM 式并发）
