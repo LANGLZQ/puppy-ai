@@ -62,6 +62,9 @@ class App(tk.Tk):
         nb.add(agent_tab, text="智能体")
         nb.add(kb_tab, text="知识库")
         nb.add(set_tab, text="设置")
+        cave_tab = ttk.Frame(nb)
+        nb.add(cave_tab, text="省Token")
+        self._build_caveman_tab(cave_tab)
 
         # 聊天页
         self.chat_view = tk.Text(chat_tab, wrap="word", state="disabled")
@@ -212,6 +215,23 @@ class App(tk.Tk):
             "数据不出本机。")).pack(padx=10, pady=16, anchor="w")
 
     # ------------------------------------------------------------ 行为
+    def _build_caveman_tab(self, tab):
+        from . import caveman as _cave
+        ttk.Label(tab, text="粘贴长上下文/日志/JSON，压缩后看节省报告（估算，诚实标注）").pack(anchor="w", padx=6, pady=4)
+        src = tk.Text(tab, height=10, wrap="word"); src.pack(fill="both", expand=True, padx=6)
+        out = tk.Text(tab, height=10, wrap="word"); out.pack(fill="both", expand=True, padx=6, pady=4)
+        row = ttk.Frame(tab); row.pack(fill="x", padx=6, pady=4)
+        budget = tk.StringVar(value="4096")
+        ttk.Label(row, text="预算token").pack(side="left")
+        ttk.Entry(row, textvariable=budget, width=8).pack(side="left", padx=4)
+        def go():
+            r = _cave.compress_text(src.get("1.0", "end"))
+            b = _cave.budget_check(r["text"], int(budget.get() or 4096))
+            out.delete("1.0", "end")
+            out.insert("1.0", r["text"] + "\n\n---\n" + _cave.format_report(r["report"])
+                       + f"\n预算 {b['usage_percent']}%（{b['level']}）{b['advice']}")
+        ttk.Button(row, text="压缩并看报告", command=go).pack(side="left", padx=6)
+
     def _toggle_theme(self):
         self.dark = not self.dark
         bg, fg = ("#1e1e1e", "#e8e8e8") if self.dark else ("white", "black")

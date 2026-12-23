@@ -185,6 +185,8 @@ def main(argv=None) -> int:
     p = sub.add_parser("agent-history", help="智能体运行记录")
     p.add_argument("--limit", type=int, default=10)
 
+    p = sub.add_parser("caveman", help="省token上下文压缩 compress/messages/budget/retrieve/gui")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
     sub.add_parser("gui", help="图形界面")
     sub.add_parser("version", help="版本")
     args = ap.parse_args(argv)
@@ -193,6 +195,9 @@ def main(argv=None) -> int:
         from .gui import run_gui
         run_gui()
         return 0
+    if args.cmd == "caveman":
+        from . import caveman
+        return caveman.main(args.rest)
     if args.cmd == "version":
         print(f"小狗 AI v{VERSION}")
         return 0

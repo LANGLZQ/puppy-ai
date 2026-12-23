@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "1.3.0"
+VERSION = "1.5.0"
 DATA_DIR = Path.home() / ".puppy-ai"
 MODEL_EXTS = {".gguf", ".bin", ".safetensors", ".onnx", ".ggml"}
 TEXT_EXTS = {".txt", ".md", ".py", ".js", ".ts", ".json", ".csv", ".log",
