@@ -85,7 +85,7 @@ class TestV13(unittest.TestCase):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             self.assertEqual(cli_main(["version"]), 0)
-        self.assertIn("1.3.0", buf.getvalue())
+        self.assertIn("1.5.0", buf.getvalue())
 
 if __name__ == "__main__":
     unittest.main()
