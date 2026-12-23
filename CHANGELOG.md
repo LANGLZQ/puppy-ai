@@ -1,5 +1,18 @@
 # 更新日志
 
+
+## v1.5.0 - 2026-12-23（助手四D组，叠加于 v1.4.0 记忆库之上）
+- caveman 省token（独立模块 aicore/caveman.py）：按格式压缩（JSON紧凑去重无损/日志折叠保ERROR/代码压缩/文本重复行去重保代码围栏）、对话上下文压缩（重复消息去重+早期轮次抽取式摘要+最近原样）、token预算统计与80%/100%预警、压缩前后对比报告、原文存取 handle 回取。诚实标注：token启发式估算非真分词，无损/有损逐项标注，无收益保留原文。
+- CLI: caveman compress/messages/budget/retrieve/gui；GUI 新增「省Token」页签。测试 53→60 全过。
+
+## v1.4.0 - 2026-12-23（助手五C组）
+- 跨会话持久记忆库（对标 claude-mem/Mem0/Zep/Letta，独立模块 aicore/memory.py）：
+  事实/偏好/决策/事件分类、重要性评分、遗忘曲线衰减（半衰期+召回强化）、
+  词面+同义扩展召回（诚实标注非语义向量）、记忆注入提示词拼装（字数预算+
+  #id 溯源）、导入导出合并去重、隐私删除（<private> 不入库、疑似密钥拒绝、
+  删除需 --yes）、prune 清已遗忘。CLI: python -m aicore.memory add/recall/
+  prompt/stats/prune/delete/export/import/gui。
+- 测试 37 → 53（新增 test_memory_c.py 16 个），全过；CLI 自我使用通过。
 ## v1.3.0 - 2026-12-22（晚上轮）
 - 知识库升级（Open WebUI/AnythingLLM 式 chunk+overlap+hybrid）：段落/句界
   优先切块（默认 1000 字、重叠 100，可调）、增量索引（文件哈希未变跳过、

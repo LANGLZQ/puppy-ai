@@ -94,3 +94,27 @@ Ollama embedding 模型 nomic-embed-text/embeddinggemma）。只学机制自写�
   embedding 做真语义检索；本轮不假装已有。没做：云端模型/付费层（故意）。
 - Jan/GPT4All/KoboldCpp/Msty：离线隐私、低配可用 → 保持纯标准库、
   无遥测无账号；不学付费云层与遥测默认开。
+
+## v1.4 调研（2026-12-23 助手五C组：跨会话持久记忆）
+真实搜索：claude-mem persistent memory、AI agent long-term memory Mem0 Zep Letta。
+- claude-mem（thedotmack，Apache-2.0）：跨会话持久记忆、渐进披露（先紧凑索引
+  再按 id 取详情，省 token）、<private> 隐私标签、引用 id、上下文注入可配置
+  → 落地：分类记忆+注入拼装字数预算+#id 溯源+<private> 拒绝入库。
+  没做：hooks 自动捕获工具调用、worker 服务/Web 查看器、Chroma 向量（需模型/服务）。
+- Mem0：抽取事实、三作用域、语义+关键词+实体融合召回 → 落地：分类+重要性+
+  词面/同义融合打分。没做：LLM 自动抽取（无内置模型时不假装）、图记忆付费层（不学）。
+- Zep/Graphiti：时序知识图谱（事实何时为真）→ 落地：created/updated 时间+
+  遗忘衰减。没做：实体关系图谱（成本高，留待评估）。
+- Letta/MemGPT：核心/召回/归档分层、agent 自管记忆 → 落地：重要性分层+
+  prune 归档式清理。没做：agent 自主改记忆（需接模型循环）。
+- Cognee/LangMem 等：知识图谱记忆 → 只参考概念，未做图谱。
+诚实：召回是词面+同义扩展，非语义向量；无自动捕获，需手动/调用方写入。
+不学：云同步付费层、遥测、广告会员。只学机制自写，未复制代码。
+
+## v1.5 轮换调研（2026-12-23 助手四D组：caveman 省token，只学优点自写）
+- Caveman：按格式（JSON/日志/diff/代码）压缩工具输出、原文先存可回取、检测不调模型 → 落地格式压缩+原文 handle 回取；没做框架中间件自动拦截。
+- LLMLingua/LongLLMLingua/LLMLingua-2（MIT）：小模型打分删低信息 token、预算控制器、问题感知 → 学预算驱动思路；没做模型打分（无权重，诚实标注启发式）。
+- Selective Context：删低自信息词 → 学去冗余；没做熵打分。
+- Routerly optimizers：session-dedup 无损去重、旧轮次摘要、headroom 预算、代码/URL/数字原样保留 → 落地去重/摘要/预算预警/围栏保留。
+- 上下文预算实践：系统/历史/检索/工具/输出分账、留 slack → 落地 per-role 统计+reserve。
+许可证：只学公开概念自写；有损压缩逐项标注，不冒充无损。

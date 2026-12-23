@@ -80,7 +80,7 @@ python puppy_ai.py gui               # 图形界面（默认）
   BM25+TF-IDF 混合检索、统计与失效索引清理；下载队列（去重/顺序/
   失败隔离/重试）。GUI 知识库页可直接混合检索与看统计。
 
-## 诚实短板（v1.3）
+## 诚实短板（v1.5）
 
 - 模型目录大小/量化是约数（默认约 Q4），以 Ollama 模型库页面为准；
   许可证只是提示，下载/商用前查模型页；目录不自动联网更新。
@@ -98,3 +98,15 @@ python puppy_ai.py gui               # 图形界面（默认）
 
 v1.4 embedding 语义检索（接 Ollama embedding 模型）/智能体工具调用/语音 →
 v2.0 工作台内嵌+安卓版。
+
+## 记忆库（v1.4）
+跨会话持久记忆：`python -m aicore.memory add "主人偏好深色界面" --category preference`、
+`recall "喜欢什么界面"`、`prompt "问题"`（拼注入提示词）、`stats/prune/delete --yes/export/import/gui`。
+分类 事实/偏好/决策/事件，重要性+遗忘衰减，`<private>…</private>` 不入库。
+诚实：词面+同义召回，非语义向量。
+
+## v1.5 新增（caveman 省token）
+- `python puppy_ai.py caveman compress log.txt --budget 4096 --store .cave-store`：格式压缩+报告+原文 handle。
+- `python puppy_ai.py caveman messages chat.json --budget 8192 --keep-recent 6`：对话去重+早期摘要。
+- `python puppy_ai.py caveman budget file.txt --budget 4096 --reserve 1024`：预算预警。GUI「省Token」页签。
+- 短板：token 为启发式估算（非真分词）；日志折叠/摘要/注释剥离有损，报告逐项标注。
