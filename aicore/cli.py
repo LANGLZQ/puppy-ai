@@ -187,6 +187,12 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("caveman", help="省token上下文压缩 compress/messages/budget/retrieve/gui")
     p.add_argument("rest", nargs=argparse.REMAINDER)
+    p = sub.add_parser("pro", help="专业工具箱 fit/fit-catalog/embed-*/json-*/tools/tool-call/gui（pro 无参看子命令）")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+    p = sub.add_parser("lab", add_help=False, help="实验室 eval/guard/wrap/doctor/modelfile/gui（lab 无参看子命令）")
+    p.add_argument("-h", "--help", action="store_true", dest="lab_help",
+                   help="看 lab 子命令")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
     sub.add_parser("gui", help="图形界面")
     sub.add_parser("version", help="版本")
     args = ap.parse_args(argv)
@@ -198,6 +204,14 @@ def main(argv=None) -> int:
     if args.cmd == "caveman":
         from . import caveman
         return caveman.main(args.rest)
+    if args.cmd == "pro":
+        from . import pro_tools
+        return pro_tools.main(args.rest)
+    if args.cmd == "lab":
+        from . import lab_tools
+        rest = [] if getattr(args, "lab_help", False) \
+            or args.rest in (["-h"], ["--help"]) else args.rest
+        return lab_tools.main(rest)
     if args.cmd == "version":
         print(f"小狗 AI v{VERSION}")
         return 0
