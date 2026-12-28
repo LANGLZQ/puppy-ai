@@ -110,3 +110,25 @@ v2.0 工作台内嵌+安卓版。
 - `python puppy_ai.py caveman messages chat.json --budget 8192 --keep-recent 6`：对话去重+早期摘要。
 - `python puppy_ai.py caveman budget file.txt --budget 4096 --reserve 1024`：预算预警。GUI「省Token」页签。
 - 短板：token 为启发式估算（非真分词）；日志折叠/摘要/注释剥离有损，报告逐项标注。
+
+## 专业工具箱 pro（2026-12-23 助手四轮，未升版）
+- `python puppy_ai.py pro fit --params 7 --quant Q4_K_M --memory 16 --bandwidth 448`：硬件适配估算（权重/KV/开销分账、能不能跑、推荐量化、速度估算；估算非实测）。
+- `python puppy_ai.py pro fit-catalog --memory 16 --use 编程`：按内存从模型目录筛能跑的。
+- `python puppy_ai.py pro embed-index ~/文档` / `pro embed-search "问题"` / `pro embed-stats`：Ollama embedding 语义检索（需先 `ollama pull nomic-embed-text`；无后端诚实报错）。
+- `python puppy_ai.py pro json-check @out.txt --schema schema.json` / `pro json-payload schema.json --style openai`：结构化输出提取+Schema 校验+请求载荷生成（事后校验，非约束解码）。
+- `python puppy_ai.py pro tools` / `pro tool-call '{"name":"calc","arguments":{"expression":"1+2"}}' --root ~/文档`：安全只读工具调用（无 shell/无写/防路径穿越）。
+- `python puppy_ai.py pro gui`：硬件适配估算小窗口。
+
+## 实验室 lab（2026-12-23 晚轮，未升版）
+- `python puppy_ai.py lab eval-template --out cases.json` 后改用例，
+  `lab eval cases.json --models qwen2.5:7b,llama3.1:8b --report report.md`：
+  多模型同题断言判分（contains/regex/JSON/延迟等 11 种）、TTFT 与延迟
+  p50/p90、失败隔离。诚实：自备小用例回归评测，非学术基准；`--demo`
+  只验证流程，不是真模型成绩。
+- `python puppy_ai.py lab guard @外部文本.txt`：注入话术/疑似密钥（脱敏）/
+  不可见字符启发式扫描，风险分级（高风险 exit 1 建议人工审批）；
+  `lab wrap @文件` 把不可信内容定界包裹成数据段。低分不等于安全。
+- `python puppy_ai.py lab doctor`：后端/磁盘/模型目录/数据文件只读体检+建议。
+- `python puppy_ai.py lab modelfile qwen2.5:7b --name puppy --system "你是小狗助手"`：
+  生成 Ollama Modelfile 与 create 命令（只生成不执行）。
+- `python puppy_ai.py lab gui`：注入扫描/体检小窗口。

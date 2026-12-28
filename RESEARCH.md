@@ -118,3 +118,75 @@ Ollama embedding 模型 nomic-embed-text/embeddinggemma）。只学机制自写�
 - Routerly optimizers：session-dedup 无损去重、旧轮次摘要、headroom 预算、代码/URL/数字原样保留 → 落地去重/摘要/预算预警/围栏保留。
 - 上下文预算实践：系统/历史/检索/工具/输出分账、留 slack → 落地 per-role 统计+reserve。
 许可证：只学公开概念自写；有损压缩逐项标注，不冒充无损。
+
+## 2026-12-23 助手四轮（专业工具箱 pro_tools，只学优点自写）
+真实搜索（网络横评+GitHub 生态+专题）：
+- 本地运行器横评：Ollama、LM Studio、Jan、GPT4All、Open WebUI、AnythingLLM、
+  KoboldCpp、Msty、LocalAI、llama.cpp、LibreChat、Lemonade、Docker Model Runner
+  （plugsky/altaitools/ai-tools-compared/vdf.ai/freakyjolly/byoklist 及
+  GitHub awesome-ai-tools/curated-local-ai 清单）。
+- 智能体框架：LangGraph、CrewAI、AutoGen、AutoGPT、hermes-agent
+  （deploybase/dev.to/devplaybook/techplained 对比）。
+- RAG/embedding 专题：Ollama /api/embed、nomic-embed-text 前缀、
+  mxbai-embed-large/bge-m3/embeddinggemma、LanceDB/Chroma/FAISS/sqlite-vec、
+  BM25+向量 RRF 融合、cross-encoder rerank（stackmindset/bitbytecore/runitlocal）。
+- VRAM 计算器专题：runyard/llmhardware/sillectus/perfcalcpro
+  （权重=params×bpw/8、KV=2×层×KV头×头维×上下文、可用比例、带宽速度上限）。
+- 结构化输出专题：OpenAI Structured Outputs/Ollama format、JSON mode 与
+  strict schema 与 tool calling 的区别、XGrammar/Outlines/llguidance 约束解码。
+
+抽优点 → 落地（独立模块 aicore/pro_tools.py，CLI `pro …`）：
+- LM Studio/Jan 硬件适配徽章 + VRAM 计算器分账 → `pro fit`（权重/KV/开销分账、
+  perfect/fits/spill/wont_fit、推荐量化、带宽速度估算）与 `pro fit-catalog`
+  按内存筛内置目录。没做：真机 GPU 探测、MLX、GPU 层数调节。
+- Ollama embedding + Open WebUI/AnythingLLM 混合检索 → `pro embed-index/
+  embed-search/embed-stats`（/api/embed 批量、nomic 前缀、模型一致性守卫、
+  余弦检索、RRF 融合函数、哈希增量）。没做：向量数据库 ANN、rerank 模型、
+  PDF/OCR；无后端诚实报错不冒充语义。
+- OpenAI/Ollama structured outputs → `pro json-check/json-payload`
+  （提取围栏/散文中的 JSON、Schema 子集校验带路径报错、生成两种请求载荷）。
+  没做：约束解码本身（那是推理引擎的事），不保证模型输出一定合法。
+- LangGraph tool node / CrewAI 工具生态 → `pro tools/tool-call` 安全只读工具
+  （AST 白名单计算器、文本统计、受限目录读/列/搜，schema 校验参数、
+  路径穿越与符号链接逃逸拒绝、可选审计日志）。没做：shell/写文件/联网工具
+  （故意，安全优先）、自主工具循环。
+不学：云端付费层、遥测默认开、广告会员、多用户 RBAC（单机定位不需要）。
+许可证：只学公开机制与公式思路自写，未复制代码/数据表。
+
+## 2026-12-23 晚轮（实验室 lab_tools，只学优点自写；叠加于 pro 之上不重复）
+真实搜索 8 组（网络热门横评 + GitHub 生态 + 专题）：
+- 本地运行器横评：LM Studio、Ollama、Open WebUI、Jan、AnythingLLM、GPT4All、
+  KoboldCpp、Msty、LibreChat、LocalAI、Lemonade、Docker Model Runner、llama.cpp
+  （ai-tools-compared/vdf.ai/altaitools/byoklist/freakyjolly/beancount/aigcwhy +
+  GitHub av/awesome-llm-services、awesome-ai-tools/curated-local-ai、
+  CastelDazur/awesome-local-ai）。
+- 智能体/MCP 安全：PiBot（pibotspace/PiBot，沙箱+策略引擎+风险审批+回滚）、
+  Atmosphere、sandbase-harness、spring-ai-playground（工具先测后上线、审批门、
+  审计）、OWASP LLM01 注入/LLM06 过度代理、agent-guard（风险分级决策表）。
+- RAG：Open WebUI（hybrid+rerank 默认关需开）、AnythingLLM（内置 embedder+
+  LanceDB reranker、workspace、Query 模式只答文档）、RAGFlow（扫描件/表格）、
+  LibreChat（消息搜索/多供应商）。本轮不重复 pro 的 embedding 与 v1.3 混合检索。
+- 评测：promptfoo（用例+断言+延迟断言+对比报告）、EleutherAI
+  lm-evaluation-harness（可复现基准）、llm-eval（同题并发多模型、TTFT/tok/s）、
+  llama-bench（pp/tg 分账）、本地基准实践（TTFT/prefill/延迟方差）。
+- Ollama 新面：Modelfile 烘焙系统提示+参数、structured output format、
+  /api/embed、tool calling、vision images 字段（lmversity/pythondatabench）。
+
+抽优点 → 落地（独立模块 aicore/lab_tools.py，CLI `lab …`，不改既有命令）：
+- promptfoo/lm-eval/llm-eval → `lab eval-template/eval`：自备用例集 JSON、
+  11 种断言（contains/not_contains/regex/not_regex/starts_with/equals/
+  json_valid/json_path_equals/min_chars/max_chars/max_latency_ms）、
+  多模型同题、失败隔离、TTFT+延迟 p50/p90+字/秒、md/json 报告。
+  没做：学术基准题库（不冒充 MMLU 分数）、LLM 裁判打分、并发压测。
+- OWASP/PiBot/agent-guard → `lab guard/wrap`：中英注入话术/索取系统提示/
+  角色劫持/外发/破坏/命令执行/索取凭据/伪造批准 8 类规则+疑似密钥脱敏+
+  不可见字符检测，风险分级与 require_approval 处置；不可信内容定界包裹
+  （伪造结束标记中和）。诚实：启发式抓不全，低分≠安全，授权在模型之外。
+  没做：沙箱执行、MCP 代理、自动拦截中间件（故意，先给证据与审批建议）。
+- LM Studio/Ollama 状态面板 → `lab doctor`：Python/tkinter/磁盘/数据文件/
+  模型目录/后端可用性只读体检+可执行建议，无后端如实报演示模式。
+- Ollama Modelfile → `lab modelfile`：FROM+PARAMETER+SYSTEM 生成与
+  create 命令，模型名防注入校验、三引号中和。没做：真执行 ollama create
+  （只生成，用户确认后自己跑）、模板 TEMPLATE/ADAPTER。
+不学：云端付费层、遥测默认开、广告会员、多用户 RBAC、GPT4All 已停更路线。
+许可证：只学公开机制自写，未复制代码/题库/数据表。

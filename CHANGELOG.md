@@ -1,5 +1,25 @@
 # 更新日志
 
+## 未升版 - 2026-12-23 晚轮（实验室 lab，叠加于 v1.5.0+pro 之上；小优化不升版）
+- 实验室（独立模块 aicore/lab_tools.py，CLI `lab …`，不改既有命令行为）：
+  模型评测 eval-template/eval（自备用例集、11 种断言、多模型同题、失败隔离、
+  TTFT/延迟 p50·p90/字每秒、md/json 报告）、注入防护 guard/wrap（中英 8 类
+  注入规则+疑似密钥脱敏+不可见字符、风险分级 require_approval、不可信内容
+  定界包裹）、环境体检 doctor（后端/磁盘/模型/数据文件只读+建议）、
+  Ollama Modelfile 生成（防注入校验，只生成不执行）、lab gui 小窗口。
+  诚实标注：评测是自备小用例回归非学术基准，demo 非真成绩；guard 为启发式，
+  低分不等于安全，高风险动作仍须人工确认。
+- 测试 78 → 93（新增 test_lab_tools_f.py 15 个），全过；CLI/GUI 自我使用通过。
+
+## 未升版 - 2026-12-23（助手四轮，叠加于 v1.5.0 之上；小优化不升版）
+- 专业工具箱（独立模块 aicore/pro_tools.py，CLI `pro …`，不改既有命令行为）：
+  硬件适配估算 fit/fit-catalog（权重+KV+开销分账、适配徽章、推荐量化、带宽速度估算）、
+  Ollama embedding 语义检索 embed-index/search/stats（批量/nomic前缀/模型守卫/RRF/增量）、
+  结构化输出 json-check/json-payload（JSON 提取+Schema 子集校验+载荷生成）、
+  安全只读工具 tools/tool-call（计算器/文本统计/受限目录读列搜，防穿越，无 shell/无写）。
+  诚实标注：适配为估算非实测、json 为事后校验非约束解码、无 embedding 后端时报错不冒充。
+- 测试 60 → 78（新增 test_pro_tools_e.py 18 个），全过；CLI 自我使用通过。
+
 
 ## v1.5.0 - 2026-12-23（助手四D组，叠加于 v1.4.0 记忆库之上）
 - caveman 省token（独立模块 aicore/caveman.py）：按格式压缩（JSON紧凑去重无损/日志折叠保ERROR/代码压缩/文本重复行去重保代码围栏）、对话上下文压缩（重复消息去重+早期轮次抽取式摘要+最近原样）、token预算统计与80%/100%预警、压缩前后对比报告、原文存取 handle 回取。诚实标注：token启发式估算非真分词，无损/有损逐项标注，无收益保留原文。
